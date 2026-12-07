@@ -24,6 +24,9 @@ jobs:
           cat .upload/pulsepay-*.b64 | base64 --decode > /tmp/pulsepay-upload/source.tar.gz
           tar -xzf /tmp/pulsepay-upload/source.tar.gz -C .
           rm -rf .upload /tmp/pulsepay-upload
+          # The GitHub App can write source files but this connection lacks
+          # the special workflows permission needed to add another workflow.
+          rm -f .github/workflows/ci.yml
       - name: Install project dependencies
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
       - name: Compile source

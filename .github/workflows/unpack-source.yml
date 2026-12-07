@@ -1,0 +1,47 @@
+name: Unpack PulsePay source archive
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".upload/pulsepay-*.b64"
+permissions:
+  contents: write
+jobs:
+  unpack-test-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Reassemble and extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pulsepay-upload
+          cat .upload/pulsepay-*.b64 | base64 --decode > /tmp/pulsepay-upload/source.tar.gz
+          tar -xzf /tmp/pulsepay-upload/source.tar.gz -C .
+          rm -rf .upload /tmp/pulsepay-upload
+      - name: Install project dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Compile source
+        run: python -m compileall -q app scripts
+      - name: Train a small synthetic model
+        run: python -m scripts.train_model --rows 5000
+      - name: Run tests
+        run: pytest -q
+      - name: Commit extracted source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No extracted changes to commit."
+            exit 0
+          fi
+          git commit -m "Upload complete PulsePay source"
+          git push

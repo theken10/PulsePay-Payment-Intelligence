@@ -1,0 +1,58 @@
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.7
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+      - "9644:9644"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      PULSEPAY_MODEL_PATH: /app/models/retry_success.joblib
+      PULSEPAY_DB_PATH: /data/pulsepay.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - pulsepay-data:/data
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  stream-worker:
+    build: .
+    command: ["python", "-m", "scripts.stream_worker"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      PULSEPAY_MODEL_PATH: /app/models/retry_success.joblib
+      PAYMENT_INPUT_TOPIC: payment-attempts
+      PAYMENT_OUTPUT_TOPIC: retry-scores
+      PAYMENT_DLQ_TOPIC: payment-attempts-dlq
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+volumes:
+  pulsepay-data:

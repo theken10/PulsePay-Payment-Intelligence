@@ -93,7 +93,7 @@ Python 3.11+ is recommended.
 
 ```bash
 python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 python -m scripts.train_model --rows 30000 --seed 42
@@ -109,8 +109,8 @@ Open:
 ## Example API request
 
 ```bash
-curl -X POST http://127.0.0.1:8000/v1/retry/score \
-  -H 'content-type: application/json' \
+curl -X POST http://127.0.0.1:8000/v1/retry/score \\
+  -H 'content-type: application/json' \\
   -d '{
     "payment_id": "pay_demo_001",
     "amount": 125.50,

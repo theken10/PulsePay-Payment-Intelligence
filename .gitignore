@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+.DS_Store
+*.log
+models/*.joblib
+models/metrics.json
+models/baseline.json
+models/feature_importance.json
+data/*.db
+data/*.db-shm
+data/*.db-wal

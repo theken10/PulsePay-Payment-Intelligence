@@ -209,3 +209,12 @@ GitHub Actions runs compilation, training and the test suite on Python 3.11.
 - Production use would require trusted identity, access control, secrets management, encryption, rate limiting, audit controls, durable event storage, schema governance, model governance, legal review, operational risk approval and security testing.
 
 See [`docs/architecture.md`](docs/architecture.md), [`docs/model-card.md`](docs/model-card.md), and [`docs/interview-notes.md`](docs/interview-notes.md) for further details.
+
+
+## Additional engineering project: BankCore Ledger Engine
+
+This repository also includes an independent Java/Spring Boot banking backend in [`bankcore/`](bankcore/). BankCore focuses on double-entry ledger postings, idempotent transfers, PostgreSQL row-level locking, concurrency-safe balance updates, reconciliation, audit records and a transactional outbox. It is documented and tested as a separate Maven application; it does not connect to real banks or payment rails.
+
+- [BankCore documentation and quick start](bankcore/README.md)
+- [BankCore Java source](bankcore/src/main/java/)
+- [BankCore PostgreSQL integration tests](bankcore/src/test/)

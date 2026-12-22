@@ -62,6 +62,7 @@ def test_delayed_outcome_rejects_conflicting_relabel(tmp_path):
     [
         {},
         {"retry_success_probability": "not-a-number"},
+        {"retry_success_probability": True},
         {"retry_success_probability": float("nan")},
         {"retry_success_probability": float("inf")},
         {"retry_success_probability": float("-inf")},

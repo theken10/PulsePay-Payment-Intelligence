@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from app.explain import single_feature_sensitivity
 from app.modeling import MODEL_VERSION, load_json_artifact, load_model
 from app.monitoring import population_stability_index
-from app.persistence import DuplicateEventConflict, EventNotFound, EventStore
+from app.persistence import DuplicateEventConflict, EventNotFound, EventStore, InvalidStoredPrediction
 from app.policy import decide_retry
 from app.schemas import BatchScoreRequest, OutcomeRequest, PSIRequest, RetryScoreRequest
 
@@ -158,7 +158,10 @@ def monitor_performance():
         f1_score, precision_score, recall_score, roc_auc_score,
     )
 
-    rows = _store().labelled_predictions()
+    try:
+        rows = _store().labelled_predictions()
+    except InvalidStoredPrediction as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     count = len(rows)
     if count < 30:
         return {

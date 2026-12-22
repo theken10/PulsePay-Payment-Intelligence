@@ -128,3 +128,17 @@ def test_performance_monitor_activates_after_thirty_feedback_labels(tmp_path, mo
     assert body["status"] == "measured_on_recorded_feedback"
     assert body["labelled_events"] == 30
     assert body["roc_auc"] is not None
+
+
+def test_performance_monitor_returns_service_unavailable_for_invalid_stored_probability(tmp_path, monkeypatch):
+    with client_with_model(tmp_path, monkeypatch) as client:
+        store = main._store()
+        store.insert_or_get(
+            {"payment_id": "corrupt-probability"},
+            {"retry_success_probability": float("nan")},
+        )
+        store.record_outcome("corrupt-probability", True)
+        response = client.get("/v1/monitor/performance")
+
+    assert response.status_code == 503
+    assert "corrupt-probability" in response.json()["detail"]

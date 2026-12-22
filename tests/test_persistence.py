@@ -55,3 +55,37 @@ def test_delayed_outcome_rejects_conflicting_relabel(tmp_path):
     store.record_outcome("pay-4", False)
     with pytest.raises(DuplicateEventConflict):
         store.record_outcome("pay-4", True)
+
+
+def test_store_summary_includes_more_than_ten_thousand_events(tmp_path):
+    store = EventStore(tmp_path / "events.db")
+    rows = [
+        (
+            f"bulk-{index}",
+            "hash",
+            "{}",
+            (
+                '{"decision":"recommend_retry","retry_success_probability":0.8}'
+                if index % 2 else
+                '{"decision":"manual_review","retry_success_probability":0.4}'
+            ),
+            f"2026-01-01T00:{index % 60:02d}:00+00:00",
+        )
+        for index in range(10005)
+    ]
+    with store._connect() as conn:
+        conn.executemany(
+            """INSERT INTO payment_events
+               (payment_id, payload_hash, payload_json, score_json, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            rows,
+        )
+
+    summary = store.summary()
+
+    assert summary["stored_events"] == 10005
+    assert summary["decisions"] == {
+        "manual_review": 5003,
+        "recommend_retry": 5002,
+    }
+    assert summary["mean_retry_success_probability"] == 0.6

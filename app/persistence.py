@@ -125,6 +125,8 @@ class EventStore:
         probability_total = 0.0
         probability_count = 0
         with self._connect() as conn:
+            # Keep the total and aggregates on one SQLite read snapshot.
+            conn.execute("BEGIN")
             stored_events = int(
                 conn.execute("SELECT COUNT(*) FROM payment_events").fetchone()[0]
             )

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,10 @@ class DuplicateEventConflict(ValueError):
 
 class EventNotFound(ValueError):
     """Raised when delayed outcome feedback references an unknown event."""
+
+
+class InvalidStoredPrediction(ValueError):
+    """Raised when a labelled event contains an invalid stored probability."""
 
 
 class EventStore:
@@ -180,9 +185,23 @@ class EventStore:
         result = []
         for row in rows:
             score = json.loads(row["score_json"])
+            payment_id = row["payment_id"]
+            try:
+                raw_probability = score["retry_success_probability"]
+                if isinstance(raw_probability, bool):
+                    raise TypeError("boolean is not a probability")
+                probability = float(raw_probability)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise InvalidStoredPrediction(
+                    f"Stored prediction for payment_id={payment_id} has no valid probability"
+                ) from exc
+            if not math.isfinite(probability) or not 0.0 <= probability <= 1.0:
+                raise InvalidStoredPrediction(
+                    f"Stored prediction for payment_id={payment_id} must be finite and within [0, 1]"
+                )
             result.append({
-                "payment_id": row["payment_id"],
-                "probability": float(score["retry_success_probability"]),
+                "payment_id": payment_id,
+                "probability": probability,
                 "label": int(row["retry_succeeded"]),
             })
         return result

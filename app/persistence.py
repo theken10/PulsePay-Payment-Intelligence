@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -119,21 +120,36 @@ class EventStore:
         return [self._row_to_dict(row) for row in rows]
 
     def summary(self) -> dict[str, Any]:
-        records = self.list_recent(limit=10000)
+        """Aggregate every stored event without materializing full event records."""
         decisions: dict[str, int] = {}
-        probs: list[float] = []
-        for record in records:
-            score = record["score"]
-            decision = str(score.get("decision", "unknown"))
-            decisions[decision] = decisions.get(decision, 0) + 1
-            try:
-                probs.append(float(score["retry_success_probability"]))
-            except (KeyError, TypeError, ValueError):
-                pass
+        probability_total = 0.0
+        probability_count = 0
+        with self._connect() as conn:
+            # Keep the total and aggregates on one SQLite read snapshot.
+            conn.execute("BEGIN")
+            stored_events = int(
+                conn.execute("SELECT COUNT(*) FROM payment_events").fetchone()[0]
+            )
+            rows = conn.execute("SELECT score_json FROM payment_events")
+            for row in rows:
+                score = json.loads(row["score_json"])
+                decision = str(score.get("decision", "unknown"))
+                decisions[decision] = decisions.get(decision, 0) + 1
+                try:
+                    probability = float(score["retry_success_probability"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if not math.isfinite(probability):
+                    continue
+                probability_total += probability
+                probability_count += 1
         return {
-            "stored_events": len(records),
+            "stored_events": stored_events,
             "decisions": decisions,
-            "mean_retry_success_probability": round(sum(probs) / len(probs), 4) if probs else None,
+            "mean_retry_success_probability": (
+                round(probability_total / probability_count, 4)
+                if probability_count else None
+            ),
             "note": "Counts are from this local demo ledger and may be synthetic.",
         }
 

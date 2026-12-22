@@ -187,7 +187,10 @@ class EventStore:
             score = json.loads(row["score_json"])
             payment_id = row["payment_id"]
             try:
-                probability = float(score["retry_success_probability"])
+                raw_probability = score["retry_success_probability"]
+                if isinstance(raw_probability, bool):
+                    raise TypeError("boolean is not a probability")
+                probability = float(raw_probability)
             except (KeyError, TypeError, ValueError) as exc:
                 raise InvalidStoredPrediction(
                     f"Stored prediction for payment_id={payment_id} has no valid probability"

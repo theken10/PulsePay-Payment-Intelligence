@@ -89,3 +89,28 @@ def test_store_summary_includes_more_than_ten_thousand_events(tmp_path):
         "recommend_retry": 5002,
     }
     assert summary["mean_retry_success_probability"] == 0.6
+
+
+def test_store_summary_returns_none_when_all_probabilities_are_invalid(tmp_path):
+    store = EventStore(tmp_path / "events.db")
+    store.insert_or_get(
+        {"payment_id": "missing-probability"},
+        {"decision": "manual_review"},
+    )
+    store.insert_or_get(
+        {"payment_id": "nan-probability"},
+        {"decision": "manual_review", "retry_success_probability": float("nan")},
+    )
+    store.insert_or_get(
+        {"payment_id": "infinite-probability"},
+        {"decision": "recommend_retry", "retry_success_probability": float("inf")},
+    )
+
+    summary = store.summary()
+
+    assert summary["stored_events"] == 3
+    assert summary["decisions"] == {
+        "manual_review": 2,
+        "recommend_retry": 1,
+    }
+    assert summary["mean_retry_success_probability"] is None

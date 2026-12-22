@@ -55,3 +55,40 @@ def test_delayed_outcome_rejects_conflicting_relabel(tmp_path):
     store.record_outcome("pay-4", False)
     with pytest.raises(DuplicateEventConflict):
         store.record_outcome("pay-4", True)
+
+
+@pytest.mark.parametrize(
+    "score",
+    [
+        {},
+        {"retry_success_probability": "not-a-number"},
+        {"retry_success_probability": float("nan")},
+        {"retry_success_probability": float("inf")},
+        {"retry_success_probability": float("-inf")},
+        {"retry_success_probability": -0.01},
+        {"retry_success_probability": 1.01},
+    ],
+)
+def test_labelled_predictions_reject_invalid_probabilities(tmp_path, score):
+    from app.persistence import InvalidStoredPrediction
+
+    store = EventStore(tmp_path / "events.db")
+    store.insert_or_get({"payment_id": "invalid-score"}, score)
+    store.record_outcome("invalid-score", True)
+
+    with pytest.raises(InvalidStoredPrediction, match="invalid-score"):
+        store.labelled_predictions()
+
+
+@pytest.mark.parametrize("probability", [0.0, 1.0])
+def test_labelled_predictions_accept_probability_boundaries(tmp_path, probability):
+    store = EventStore(tmp_path / "events.db")
+    store.insert_or_get(
+        {"payment_id": "boundary-score"},
+        {"retry_success_probability": probability},
+    )
+    store.record_outcome("boundary-score", True)
+
+    assert store.labelled_predictions() == [
+        {"payment_id": "boundary-score", "probability": probability, "label": 1}
+    ]

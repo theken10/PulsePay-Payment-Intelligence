@@ -11,6 +11,8 @@ def population_stability_index(
 
     PSI is a monitoring signal, not a hypothesis test or proof of model degradation.
     """
+    if isinstance(bins, (bool, np.bool_)) or not isinstance(bins, (int, np.integer)):
+        raise ValueError("bins must be an integer between 2 and 30")
     if bins < 2 or bins > 30:
         raise ValueError("bins must be between 2 and 30")
     e = np.asarray(expected, dtype=float)
